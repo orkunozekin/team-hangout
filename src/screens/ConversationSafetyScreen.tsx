@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import {
   listConversationBlocks,
@@ -29,10 +29,14 @@ export default function ConversationSafetyScreen({ orgId, organizationName }: { 
   const [queueFailed, setQueueFailed] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Each reload or resolve starts a new generation, so a queue page read before a report closed cannot add it back.
+  const pageGeneration = useRef(0);
 
   const load = useCallback(async () => {
+    const generation = ++pageGeneration.current;
     setError(null);
     const [blockResult, reportResult] = await Promise.allSettled([listConversationBlocks(orgId), listConversationReports({ orgId })]);
+    if (generation !== pageGeneration.current) return;
     if (blockResult.status === 'fulfilled') setBlocks(blockResult.value.items);
     else { setBlocks([]); setError('Blocked members could not be loaded.'); }
     if (reportResult.status === 'fulfilled') {
@@ -53,17 +57,20 @@ export default function ConversationSafetyScreen({ orgId, organizationName }: { 
 
   async function act(key: string, action: () => Promise<unknown>, failure: string) {
     setBusy(key); setError(null);
+    pageGeneration.current += 1;
     try { await action(); await load(); }
     catch { setError(failure); }
     finally { setBusy(null); }
   }
   async function more() {
     if (!reportCursor) return;
+    const generation = pageGeneration.current;
     try {
       const next = await listConversationReports({ orgId, cursor: reportCursor });
+      if (generation !== pageGeneration.current) return;
       setReports(current => [...(current ?? []), ...next.items.filter(item => !current?.some(row => row.id === item.id))]);
       setReportCursor(next.nextCursor);
-    } catch { setError('More reports could not be loaded.'); }
+    } catch { if (generation === pageGeneration.current) setError('More reports could not be loaded.'); }
   }
   // The server tombstones the message and closes related reports in batches, so continue until none remain.
   const remove = (report: ConversationReport) => act(report.id, async () => {

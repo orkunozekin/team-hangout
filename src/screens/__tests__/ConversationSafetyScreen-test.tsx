@@ -79,3 +79,26 @@ test('a permission denial hides the queue without an error', async () => {
   expect(screen.queryByText('Reported messages')).toBeNull();
   expect(screen.queryByText('Reported messages could not be loaded.')).toBeNull();
 });
+
+test('a queue page still loading when a report is resolved does not bring the report back', async () => {
+  let finishPage: (page: { items: typeof report[]; nextCursor: string | null }) => void = () => {};
+  (api.listConversationBlocks as jest.Mock).mockResolvedValue({ items: [] });
+  (api.listConversationReports as jest.Mock)
+    .mockResolvedValueOnce({ items: [report], nextCursor: 'cursor-1' })
+    .mockReturnValueOnce(new Promise(resolve => { finishPage = resolve; }))
+    .mockResolvedValueOnce({ items: [], nextCursor: null });
+  (api.resolveConversationReport as jest.Mock).mockResolvedValue({ id: 'r1', status: 'dismissed' });
+  await render(<ConversationSafetyScreen orgId="org" />);
+  expect(await screen.findByText('Unkind words')).toBeTruthy();
+  await fireEvent.press(screen.getByText('Load more reports'));
+  await fireEvent.press(screen.getByLabelText('Dismiss report'));
+  await fireEvent.press(screen.getAllByText('Dismiss report')[1]);
+  expect(await screen.findByText('No open reports.')).toBeTruthy();
+  // The older page was read before the report closed, so it still lists it.
+  finishPage({ items: [report], nextCursor: 'cursor-2' });
+  await waitFor(() => expect(api.listConversationReports).toHaveBeenCalledTimes(3));
+  await new Promise(resolve => setTimeout(resolve, 0));
+  expect(screen.queryByText('Unkind words')).toBeNull();
+  expect(screen.getByText('No open reports.')).toBeTruthy();
+  expect(screen.queryByText('Load more reports')).toBeNull();
+});
