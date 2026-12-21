@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 import { initializeApp, deleteApp } from 'firebase/app';
 import { getAuth, connectAuthEmulator, signInWithEmailAndPassword } from 'firebase/auth';
 import { getFunctions, connectFunctionsEmulator, httpsCallable } from 'firebase/functions';
-import { projectId, requireEmulators } from './fixtures.mjs';
+import { fromToday, projectId, requireEmulators } from './fixtures.mjs';
 const require = createRequire(new URL('../../functions/package.json', import.meta.url));
 const { initializeApp: adminApp, deleteApp: deleteAdmin } = require('firebase-admin/app');
 const { getAuth: adminAuth } = require('firebase-admin/auth');
@@ -195,7 +195,7 @@ test('a seeded two-team household pilot keeps history when writers roll back', a
     requestId: rid(), teamId: 'p220-a',
     event: {
       title: 'Synthetic pilot match', type: 'match', teamIds: ['p220-a', 'p220-b'],
-      startsAt: '2026-12-20T23:00:00.000Z', endsAt: '2026-12-21T00:00:00.000Z', timeZone: 'America/Chicago',
+      startsAt: fromToday(30, 23), endsAt: fromToday(30, 24), timeZone: 'America/Chicago',
       status: 'scheduled', publicationState: 'published',
     },
   });
