@@ -13,7 +13,7 @@ import {
   connectFunctionsEmulator,
   httpsCallable,
 } from "firebase/functions";
-import { projectId, requireEmulators } from "./fixtures.mjs";
+import { fromToday, projectId, requireEmulators } from "./fixtures.mjs";
 import csv from "../../shared/csv.ts";
 const { parseCsv, safeCsv, MAX_ROWS, MAX_BYTES } = csv;
 const require = createRequire(
@@ -163,10 +163,12 @@ after(async () => {
   await deleteAdmin(app);
 });
 
+// Imported events land 30 days out, inside the calendar feed window whenever the suite runs.
+const importDate = fromToday(30).slice(0, 10);
 const line = (
   external,
   title = "Practice",
-  date = "2026-10-20",
+  date = importDate,
   start = "17:00",
   end = "18:00",
   startOffset = "",
@@ -310,8 +312,8 @@ test("draft commit retries preserve identity and staged events stay out of house
   ]);
   const done = await waitFor(job.id, ["complete"]);
   const agendaPayload = {
-    from: "2026-10-20T00:00:00.000Z",
-    to: "2026-10-21T00:00:00.000Z",
+    from: fromToday(30),
+    to: fromToday(31),
   };
   assert.equal(
     (await call("listHouseholdAgenda", agendaPayload, uid)).items.length,
@@ -365,7 +367,7 @@ test("draft commit retries preserve identity and staged events stay out of house
   });
   const updatedJob = (
     await upload(
-      line("stable-event", "Moved practice", "2026-10-20", "18:00", "19:00"),
+      line("stable-event", "Moved practice", importDate, "18:00", "19:00"),
     )
   ).job;
   const updatePreview = await waitFor(updatedJob.id, ["preview"]);
@@ -437,8 +439,8 @@ test("publication rejects stale draft and recipient confirmations, revoked scope
 test("schedule source and existing overlaps warn, duplicate IDs require skips and name-only reruns need review", async () => {
   const { job } = await upload(
     [
-      line("overlap-one", "Overlap A", "2026-10-20", "18:00", "19:00"),
-      line("overlap-two", "Overlap B", "2026-10-20", "18:30", "19:30"),
+      line("overlap-one", "Overlap A", importDate, "18:00", "19:00"),
+      line("overlap-two", "Overlap B", importDate, "18:30", "19:30"),
       line("duplicate", "Duplicate"),
       line("duplicate", "Duplicate"),
     ].join("\n"),

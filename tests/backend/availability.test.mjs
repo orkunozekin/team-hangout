@@ -19,7 +19,9 @@ import {
   getDoc,
   setDoc,
 } from "firebase/firestore";
-import { projectId, requireEmulators } from "./fixtures.mjs";
+import { fromToday, projectId, requireEmulators } from "./fixtures.mjs";
+// The synthetic match starts 30 days out, so open RSVP windows stay open whenever the suite runs.
+const at = (hours) => fromToday(30, 23 + hours);
 const require = createRequire(
   new URL("../../functions/package.json", import.meta.url),
 );
@@ -75,8 +77,8 @@ async function create(extra = {}) {
         title: "Synthetic sibling match",
         type: "match",
         teamIds: ["p209-a", "p209-b"],
-        startsAt: "2026-12-20T23:00:00.000Z",
-        endsAt: "2026-12-21T00:00:00.000Z",
+        startsAt: at(0),
+        endsAt: at(1),
         timeZone: "America/Chicago",
         status: "scheduled",
         publicationState: "published",
@@ -289,7 +291,7 @@ test("reschedule retains identity and immutable historical responses, excluding 
     req({
       eventId: e.id,
       expectedRevision: 1,
-      deadline: "2026-12-19T23:00:00.000Z",
+      deadline: at(-24),
     }),
   );
   await call(
@@ -301,8 +303,8 @@ test("reschedule retains identity and immutable historical responses, excluding 
       action: "reschedule",
       reason: "Synthetic makeup",
       patch: {
-        startsAt: "2026-12-22T23:00:00.000Z",
-        endsAt: "2026-12-23T00:00:00.000Z",
+        startsAt: at(48),
+        endsAt: at(49),
         timeZone: "America/Chicago",
       },
     }),
@@ -310,7 +312,7 @@ test("reschedule retains identity and immutable historical responses, excluding 
   const loaded = await read(e);
   assert.equal(loaded.items[0].status, "needsReconfirmation");
   assert.equal(loaded.items[0].previousStatus, "yes");
-  assert.equal(loaded.deadline, "2026-12-22T23:00:00.000Z");
+  assert.equal(loaded.deadline, at(48));
   const staff = await read(e, "p209-admin");
   assert.equal(staff.summaries[0].counts.yes, 0);
   assert.equal(staff.summaries[0].counts.needsReconfirmation, 1);
@@ -416,8 +418,8 @@ test("publication, tenant references, rollout flags and effective resource closu
     orgId: scope.orgId,
     facilityId: "p209-facility",
     resourceIds: ["p209-field"],
-    startsAt: "2026-12-20T22:00:00.000Z",
-    endsAt: "2026-12-21T01:00:00.000Z",
+    startsAt: at(-1),
+    endsAt: at(2),
     status: "applied",
   });
   await assert.rejects(
@@ -457,7 +459,7 @@ test("server deadline, lifecycle closure, archive policy and note validation are
       req({
         eventId: e.id,
         expectedRevision: 1,
-        deadline: "2026-12-21T00:00:00.000Z",
+        deadline: at(1),
       }),
     ),
     { code: "functions/invalid-argument" },

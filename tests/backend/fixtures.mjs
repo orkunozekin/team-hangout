@@ -1,4 +1,12 @@
 export const projectId = 'demo-team-hangout';
+
+const HOUR = 60 * 60 * 1000;
+const DAY = 24 * HOUR;
+/** UTC midnight today plus `days` and `hours`, as an ISO instant. Keeps fixtures that need upcoming events from expiring. */
+export const fromToday = (days, hours = 0) => {
+  const now = new Date();
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) + days * DAY + hours * HOUR).toISOString();
+};
 export const stamp = { seconds: 1791586800, nanoseconds: 123000000 };
 export const common = { schemaVersion: 2, revision: 1, createdAt: stamp, updatedAt: stamp, createdBy: 'owner-a', updatedBy: 'owner-a' };
 export const parentsA = { orgId: 'org-a', programId: 'program-a', seasonId: 'season-a', divisionId: 'division-a' };
